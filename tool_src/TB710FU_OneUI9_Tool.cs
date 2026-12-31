@@ -1,7 +1,7 @@
-﻿// TB710FU One UI 9.0 All-in-One Installer, Diagnostics, Backup & Restore Tool (v2.0)
+﻿// TB710FU One UI 9.0 All-in-One Installer, Diagnostics, Backup & Restore Tool (v2.1)
 // Target: Lenovo Xiaoxin Pad Pro GT 11.1 / Yoga Tab (TB710FU, PRC & ROW)
-// v2.0: Release v2.0 (Android 17 ZUI 18.5.10.114_ST base) support — 3-file PRC swap (dtbo/vendor_boot/vbmeta),
-//       A17 pvmfw_a 16-partition support, unrooted 3/3 Play Integrity STRONG & Mainline updates
+// v2.1: Adds pre-flash vbmeta_a public-key SHA-1 gate (blocks ZUXOS 1.5.04.445/470+ production-key ABL
+//       before writing any bytes to prevent Corrupt/Fastboot loops) + Release v2.1 maintenance support
 // Built with native Windows .NET Framework 4.x WinForms (zero external runtime dependencies)
 // License: MIT (Open-source, readable single-file source included in release)
 
@@ -65,6 +65,23 @@ namespace TB710FUOneUI9Tool
                     return 2;
                 }
             }
+            if (args != null && args.Length >= 2 && args[0] == "--test-check-key")
+            {
+                try
+                {
+                    byte[] vb = File.ReadAllBytes(args[1]);
+                    string sha1 = AvbResigner.ReadVbmetaPublicKeySha1(vb, 0);
+                    if (args.Length >= 3) File.WriteAllText(args[2], sha1 ?? "", Encoding.UTF8);
+                    if (sha1 == AvbResigner.ExpectedTestKeyRsa4096Sha1) return 0;
+                    if (sha1 == AvbResigner.LenovoProdKeyRsa4096Sha1) return 10;
+                    return 11;
+                }
+                catch (Exception ex)
+                {
+                    if (args.Length >= 3) File.WriteAllText(args[2] + ".err.txt", ex.ToString(), Encoding.UTF8);
+                    return 2;
+                }
+            }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -105,11 +122,32 @@ namespace TB710FUOneUI9Tool
             for (int i = 7; i >= 0; i--) { b[off + i] = (byte)(v & 0xFF); v >>= 8; }
         }
 
+        public const string ExpectedTestKeyRsa4096Sha1 = "2597C218AAE470A130F61162FEAAE70AFD97F011";
+        public const string LenovoProdKeyRsa4096Sha1   = "8FCB864F11F53ED11284615FB67685522085D3A2";
+
         public static ulong ReadRollbackIndex(byte[] b, int baseOff)
         {
             if (b == null || b.Length < baseOff + 128) return 0;
             if (Encoding.ASCII.GetString(b, baseOff, 4) != "AVB0") return 0;
             return ReadU64BE(b, baseOff + 112);
+        }
+
+        public static string ReadVbmetaPublicKeySha1(byte[] b, int baseOff)
+        {
+            if (b == null || b.Length < baseOff + 256) return null;
+            if (Encoding.ASCII.GetString(b, baseOff, 4) != "AVB0") return null;
+            long authSz = (long)ReadU64BE(b, baseOff + 12);
+            long auxSz  = (long)ReadU64BE(b, baseOff + 20);
+            long pkOff  = (long)ReadU64BE(b, baseOff + 64);
+            long pkSz   = (long)ReadU64BE(b, baseOff + 72);
+            if (authSz < 0 || auxSz <= 0 || pkOff < 0 || pkSz <= 0) return null;
+            long absOff = baseOff + 256 + authSz + pkOff;
+            if (absOff + pkSz > b.Length || pkOff + pkSz > auxSz) return null;
+            using (var sha1 = SHA1.Create())
+            {
+                byte[] h = sha1.ComputeHash(b, (int)absOff, (int)pkSz);
+                return BitConverter.ToString(h).Replace("-", "").ToUpperInvariant();
+            }
         }
 
         public static bool TryParseAvbFooter(byte[] tailBlock, out ulong origImgSize, out ulong vbOffset, out ulong vbSize)
@@ -508,7 +546,7 @@ namespace TB710FUOneUI9Tool
             _baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             _romDir = DetectRomDirectory(_baseDir);
 
-            Text = "TB710FU One UI 9.0 통합 설치·백업·복원 도구 v2.0 (Android 17)";
+            Text = "TB710FU One UI 9.0 통합 설치·백업·복원 도구 v2.1 (Android 17)";
             Size = new Size(980, 760);
             MinimumSize = new Size(900, 680);
             StartPosition = FormStartPosition.CenterScreen;
@@ -836,7 +874,7 @@ namespace TB710FUOneUI9Tool
                 Text =
                     "• Android 17 순정 베이스: 비루팅 구글 3/3 STRONG · Play 프로텍트 기기인증 · Widevine L1 · Google Play 시스템 업데이트 정상!\r\n" +
                     "• 돌비 4스피커/회전 · 갤러리 AI · 세컨드 스크린 · 펜(AP602U/AP501U) · 정품 키보드(6271) · 자동 전원 켜기/끄기 · 보안폴더 완비\r\n" +
-                    "• 안전장치 v2.0: SHA-256 검증 → 4종 롤백 자동 맞춤 서명(추가 롤백 증가 0) → 16파티션 기록·재검사(abl_a/persist 무변조)!",
+                    "• 안전장치 v2.1: SHA-256 검증 → 정식키 ABL(445/470+) 사전 차단 → 4종 롤백 자동 맞춤 서명 → 16파티션 기록·재검사!",
                 Location = new Point(18, 30),
                 Size = new Size(884, 68),
                 Font = new Font("Malgun Gothic", 8.9f),
@@ -1748,7 +1786,7 @@ namespace TB710FUOneUI9Tool
                         "1) 지금 '예'를 눌러 1단계 파일 검사를 먼저 시작하세요.\n" +
                         "2) '2단계: 9008 기기 연결 확인 중' 문구가 뜰 때 케이블을 잠깐 뺐다가 9008 모드로 다시 연결하세요.\n\n" +
                         "이대로 계속 진행할까요?";
-                    if (ShowMsg(timingWarn, "9008 연결 순서 안내 (v2.0)", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+                    if (ShowMsg(timingWarn, "9008 연결 순서 안내 (v2.1)", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                         return;
                 }
                 else
@@ -1788,21 +1826,39 @@ namespace TB710FUOneUI9Tool
             // 3. Sahara firehose loader
             SetStatus("3단계: Firehose 로더 전송 중...", checkOnly ? 70 : 32);
             AppendLog("3단계: Firehose 로더 전송 시도 중...");
-            var sr = RunProcess(sahara, string.Format("-p {0} -s \"13:{1}\"", comArg, loader), imagesDir, ct, null, 60000);
-            if (!sr.Item2.Contains("Sahara protocol completed"))
+            bool saharaOk = false;
+            try
+            {
+                var sr = RunProcess(sahara, string.Format("-p {0} -s \"13:{1}\"", comArg, loader), imagesDir, ct, null, 60000);
+                saharaOk = sr.Item2.Contains("Sahara protocol completed");
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                AppendLog("  Sahara 전송 응답 없음 (" + ex.Message.Replace("\r", " ").Replace("\n", " ") + ") — 이미 로더가 실행 중인지 확인(ping) 중...");
+            }
+            if (!saharaOk)
             {
                 AppendLog("  Sahara 초기 응답 없음 — 이미 로더가 실행 중인지 확인(ping) 중...");
                 string pingXml = WriteEdlXml(workDir, "ping.xml", "  <getsha256digest SECTOR_SIZE_IN_BYTES=\"4096\" num_partition_sectors=\"1\" physical_partition_number=\"0\" start_sector=\"9096\" />");
-                try { SendEdlXml(fh, comArg, imagesDir, workDir, pingXml, ct, false, null, 45000); AppendLog("로더가 이미 실행 중입니다. 계속 진행합니다."); }
+                try { SendEdlXml(fh, comArg, imagesDir, workDir, pingXml, ct, false, null, 30000); AppendLog("로더가 이미 실행 중입니다. 계속 진행합니다."); }
+                catch (OperationCanceledException) { throw; }
                 catch
                 {
                     throw new Exception(
-                        "Sahara(로더 전송) 실패.\n\n" +
+                        "Sahara(로더 전송) 응답 시간 초과 / 실패.\n\n" +
                         "[가장 흔한 원인]\n" +
-                        "• 1단계 파일 검사(1~2분) 전부터 태블릿을 9008 모드로 미리 연결해 두어 대기 시간이 만료된 경우\n\n" +
+                        "• 1단계 파일 검사(1~2분) 전부터 태블릿을 9008 모드로 미리 연결해 두어 대기 시간이 만료된 경우\n" +
+                        "• 이전에 9008 연결을 시도했다가 완전히 끄지 않고 다시 연결한 경우\n" +
+                        "• 레노버 RSA(Software Fix), LTBox, QFIL 또는 백신 프로그램이 9008 포트를 점유/차단한 경우\n\n" +
                         "[해결 방법]\n" +
-                        "1) 케이블을 분리하고 태블릿 전원 버튼을 15초 이상 꾹 눌러 완전히 끄세요.\n" +
-                        "2) 도구에서 [설치 시작]을 먼저 누른 뒤, '2단계: 9008 기기 연결 확인 중' 문구가 뜰 때 볼륨(+) 버튼만 꾹 누른 채 USB 케이블을 연결해 주세요.");
+                        "1) RSA / LTBox / QFIL 등 다른 플래싱 프로그램을 완전히 종료하세요.\n" +
+                        "2) USB 케이블을 분리하고 태블릿 전원 버튼을 15초 이상 꾹 눌러 완전히 끄세요.\n" +
+                        "3) 도구에서 [설치 시작]을 먼저 누른 뒤, '2단계: 9008 기기 연결 확인 중' 문구가 뜰 때 볼륨(+) 버튼만 꾹 누른 채 USB 케이블을 연결해 주세요.\n" +
+                        "4) 계속 반복되면 PC 뒤쪽 메인보드 직결 USB 2.0 포트에 USB-A to C 케이블로 연결해 시도해 보세요.");
                 }
             }
             else
@@ -1909,6 +1965,34 @@ namespace TB710FUOneUI9Tool
             if (aAct != 1 || bAct == 1)
                 throw new Exception("현재 B 슬롯이 활성 상태입니다!\nA 슬롯 상태에서만 설치해야 합니다. (타 롬 사용 중 B 슬롯인 경우 fastboot --set-active=a 또는 레노버 RSA 복구 후 시도해 주세요.)");
 
+            string devMainKeySha1 = AvbResigner.ReadVbmetaPublicKeySha1(devVbMainBytes, 0);
+            string keyShort = string.IsNullOrEmpty(devMainKeySha1) ? "확인불가" : devMainKeySha1.Substring(0, Math.Min(12, devMainKeySha1.Length)) + "...";
+            AppendLog(string.Format("vbmeta_a 서명 키 검사: 기기={0} / 기준={1}...", keyShort, AvbResigner.ExpectedTestKeyRsa4096Sha1.Substring(0, 12)));
+            if (devMainKeySha1 != AvbResigner.ExpectedTestKeyRsa4096Sha1)
+            {
+                try { SendEdlXml(fh, comArg, imagesDir, workDir, WriteEdlXml(workDir, "reset.xml", "  <power value=\"reset\" />"), ct, false, null, 30000); } catch { }
+                if (devMainKeySha1 == AvbResigner.LenovoProdKeyRsa4096Sha1)
+                {
+                    throw new Exception(
+                        "설치 차단: 레노버 공식 정식 키 전용 부트로더(abl_a)가 감지되었습니다!\n\n" +
+                        "• 기기 vbmeta_a 서명 키 : " + devMainKeySha1 + " (레노버 정식 키)\n" +
+                        "• 본 롬 필요 서명 키     : " + AvbResigner.ExpectedTestKeyRsa4096Sha1 + " (테스트키 호환)\n\n" +
+                        "[원인]\n" +
+                        "ZUXOS 1.5.04.445 / 1.5.04.470 이후 공식 순정 펌웨어(또는 공식 9008 복구)는 부팅 검증(abl_a)이 " +
+                        "레노버 정식 키 전용으로 변경되어 있습니다.\n" +
+                        "이 상태에서 부트로더가 잠긴 채 본 롬을 설치하면 첫 부팅 시 'Corrupt' 경고 및 Fastboot 반복 진입이 발생합니다.\n\n" +
+                        "[조치]\n" +
+                        "• 태블릿에 아무것도 쓰지 않고 안전하게 중단했으며, 태블릿을 자동 재부팅했습니다.\n" +
+                        "• 1.5.04.428 이하 구버전, 글로벌 17.5.04.025, LTBox 경유 글로벌롬 등 테스트키 호환 abl_a 환경에서만 설치할 수 있습니다.");
+                }
+                throw new Exception(
+                    "설치 차단: 기기의 vbmeta_a 서명 키가 테스트키 호환 버전과 일치하지 않습니다!\n\n" +
+                    "• 기기 vbmeta_a 서명 키 : " + (devMainKeySha1 ?? "(없음/손상)") + "\n" +
+                    "• 기준 서명 키           : " + AvbResigner.ExpectedTestKeyRsa4096Sha1 + "\n\n" +
+                    "안전을 위해 태블릿에 아무것도 쓰지 않고 중단했으며, 태블릿을 자동 재부팅했습니다. (위 키 값을 커뮤니티에 제보해 주세요!)");
+            }
+            AppendLog("[OK] vbmeta_a 서명 키 호환 확인 (테스트키 호환 abl_a 환경 정상 일치).");
+
             AppendLog(string.Format("롤백 인덱스 검사: vbmeta_system(기기={0} / 기본={1}), vbmeta_a(기기={2} / 기본={3}), boot_a(기기={4} / 기본={5}), recovery_a(기기={6} / 기본={7})",
                 devSysRI, romSysRI, devMainRI, romMainRI, devBootRI, romBootRI, devRecRI, romRecRI));
 
@@ -1973,26 +2057,26 @@ namespace TB710FUOneUI9Tool
                 string sysDetail;
                 customVbSysBytes = AvbResigner.ResignVbmetaSystem(origVbSys, targetSysRI, pfBytes, devVbSysBytes, out pvmfwUpdated, out sysDetail);
                 resignSummaryList.Add("vbmeta_system_a(" + sysDetail + ")");
-                AppendLog("[OK] v2.0 자동 맞춤 서명 검증 통과 (vbmeta_system_a): " + sysDetail);
+                AppendLog("[OK] v2.1 자동 맞춤 서명 검증 통과 (vbmeta_system_a): " + sysDetail);
             }
             if (needBootResign)
             {
                 string bootDetail;
                 AvbResigner.ResignFooterPartitionFileRsa4096(Path.Combine(imagesDir, "boot_a.img"), null, targetBootRI, "boot", true, out bootDetail);
                 resignSummaryList.Add(bootDetail);
-                AppendLog("[OK] v2.0 자동 맞춤 서명 검증 통과 (boot_a): " + bootDetail);
+                AppendLog("[OK] v2.1 자동 맞춤 서명 검증 통과 (boot_a): " + bootDetail);
             }
             if (needRecResign)
             {
                 string recDetail;
                 AvbResigner.ResignFooterPartitionFileRsa4096(Path.Combine(imagesDir, "recovery_a.img"), null, targetRecRI, "recovery", true, out recDetail);
                 resignSummaryList.Add(recDetail);
-                AppendLog("[OK] v2.0 자동 맞춤 서명 검증 통과 (recovery_a): " + recDetail);
+                AppendLog("[OK] v2.1 자동 맞춤 서명 검증 통과 (recovery_a): " + recDetail);
             }
 
             string resignSummary = string.Join(" / ", resignSummaryList.ToArray());
             AppendLog(string.Format("[PASS] 기기 안전 검증 완료 (TB710FU, A 슬롯, 지역={0}, 루팅={1}, 서명={2}).",
-                region, useKsu ? "KSU" : "비루팅", needAnyResign ? "자동맞춤[" + resignSummary + "]" : "기본(v2.0)"));
+                region, useKsu ? "KSU" : "비루팅", needAnyResign ? "자동맞춤[" + resignSummary + "]" : "기본(v2.1)"));
 
             if (checkOnly)
             {
@@ -2015,7 +2099,7 @@ namespace TB710FUOneUI9Tool
                         "• boot_a         : 기기={4} / 기본={5}\n" +
                         "• recovery_a     : 기기={6} / 기본={7}\n" +
                         "• pvmfw_a        : {8}\n\n" +
-                        "도구 v2.0 자동 맞춤 서명 테스트 통과:\n→ {9}\n\n" +
+                        "도구 v2.1 자동 맞춤 서명 테스트 통과:\n→ {9}\n\n" +
                         "태블릿이 자동으로 재부팅됩니다.\n" +
                         "다음 설치 시 [③ 원클릭 롬 설치] 탭에서 [원클릭 롬 설치 시작]을 먼저 눌러 '2단계' 문구가 뜰 때, 전원을 완전히 끄고 볼륨(+) 버튼만 누른 채 연결해 주세요. (추가 롤백 증가 없음)",
                         devMainRI, romMainRI, devSysRI, romSysRI, devBootRI, romBootRI, devRecRI, romRecRI,
@@ -2023,11 +2107,11 @@ namespace TB710FUOneUI9Tool
                         resignSummary)
                     : string.Format(
                         "기기 사전 안전 검사를 100% 통과했습니다! (기기에 아무것도 쓰지 않았습니다.)\n\n" +
-                        "• vbmeta_a={0}, vbmeta_system_a={1}, boot_a={2}, recovery_a={3}, pvmfw_a=일치\n\n" +
+                        "• vbmeta_a 키=테스트키 호환 [OK]\n• vbmeta_a={0}, vbmeta_system_a={1}, boot_a={2}, recovery_a={3}, pvmfw_a=일치\n\n" +
                         "태블릿이 자동으로 재부팅됩니다.\n" +
                         "다음 설치 시 [③ 원클릭 롬 설치] 탭에서 [원클릭 롬 설치 시작]을 먼저 눌러 '2단계' 문구가 뜰 때, 전원을 완전히 끄고 볼륨(+) 버튼만 누른 채 연결해 주세요.",
                         devMainRI, devSysRI, devBootRI, devRecRI);
-                ShowMsg(okMsg, "사전 안전 검사 통과 (v2.0)", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowMsg(okMsg, "사전 안전 검사 통과 (v2.1)", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -2038,7 +2122,7 @@ namespace TB710FUOneUI9Tool
                 SetStatus("4단계 (5/5): 자동 맞춤 서명 확인 대기 중...", 42);
                 AppendLog("※ 자동 맞춤 서명 확인 창이 표시됩니다. 팝업에서 '예'를 눌러 계속 진행해 주세요...");
                 string askMsg = string.Format(
-                    "기기의 보안 버전(롤백 인덱스) 또는 pvmfw가 기본값(v2.0)과 다릅니다.\n\n" +
+                    "기기의 보안 버전(롤백 인덱스) 또는 pvmfw가 기본값(v2.1)과 다릅니다.\n\n" +
                     "• vbmeta_a       : 기기={0} (기준 {1})\n" +
                     "• vbmeta_system_a: 기기={2} (기준 {3})\n" +
                     "• boot_a         : 기기={4} (기준 {5})\n" +
@@ -2047,7 +2131,7 @@ namespace TB710FUOneUI9Tool
                     "본인 기기 숫자에 딱 맞춘 서명 파일로 자동 교체하여 설치할까요?\n" +
                     "(기기의 롤백 인덱스를 추가로 올리지 않으며, 원본 롬 파일은 건드리지 않습니다.)",
                     devMainRI, romMainRI, devSysRI, romSysRI, devBootRI, romBootRI, devRecRI, romRecRI, resignSummary);
-                if (ShowMsg(askMsg, "자동 맞춤 서명 확인 (v2.0)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                if (ShowMsg(askMsg, "자동 맞춤 서명 확인 (v2.1)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 {
                     AppendLog("[중단] 사용자가 자동 맞춤 서명 설치를 취소했습니다.");
                     return;
@@ -2151,7 +2235,7 @@ namespace TB710FUOneUI9Tool
                 Array.Clear(m, 0, Math.Min(2048, m.Length));
                 byte[] cmd = Encoding.ASCII.GetBytes("boot-recovery");
                 Array.Copy(cmd, 0, m, 0, cmd.Length);
-                byte[] rec = Encoding.ASCII.GetBytes("recovery\n--wipe_data\n--reason=TB710FU_OneUI9_Release_v2.0\n");
+                byte[] rec = Encoding.ASCII.GetBytes("recovery\n--wipe_data\n--reason=TB710FU_OneUI9_Release_v2.1\n");
                 Array.Copy(rec, 0, m, 64, rec.Length);
                 File.WriteAllBytes(miscW, m);
                 SendEdlXml(fh, comArg, imagesDir, workDir, WriteEdlXml(workDir, "write-misc.xml", "  <program SECTOR_SIZE_IN_BYTES=\"4096\" num_partition_sectors=\"1\" physical_partition_number=\"0\" start_sector=\"9096\" file_sector_offset=\"0\" filename=\"misc-wipe.bin\" sparse=\"false\" />"), ct);
