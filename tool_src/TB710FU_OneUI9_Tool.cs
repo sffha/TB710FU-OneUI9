@@ -1,7 +1,7 @@
-﻿// TB710FU One UI 9.0 All-in-One Installer, Diagnostics, Backup & Restore Tool (v2.1)
+﻿// TB710FU One UI 9.0 All-in-One Installer, Diagnostics, Backup & Restore Tool (v2.2)
 // Target: Lenovo Xiaoxin Pad Pro GT 11.1 / Yoga Tab (TB710FU, PRC & ROW)
-// v2.1: Adds pre-flash vbmeta_a public-key SHA-1 gate (blocks ZUXOS 1.5.04.445/470+ production-key ABL
-//       before writing any bytes to prevent Corrupt/Fastboot loops) + Release v2.1 maintenance support
+// v2.2: Release v2.2 support (Front Camera, Super Power Saving, Wireless DeX, Face Recognition,
+//       Speaker/BT A2DP Audio, Knox Matrix fix) + retains full 4-partition AVB auto-resign & abl_a key gate
 // Built with native Windows .NET Framework 4.x WinForms (zero external runtime dependencies)
 // License: MIT (Open-source, readable single-file source included in release)
 
@@ -546,7 +546,7 @@ namespace TB710FUOneUI9Tool
             _baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             _romDir = DetectRomDirectory(_baseDir);
 
-            Text = "TB710FU One UI 9.0 통합 설치·백업·복원 도구 v2.1 (Android 17)";
+            Text = "TB710FU One UI 9.0 통합 설치·백업·복원 도구 v2.2 (Android 17)";
             Size = new Size(980, 760);
             MinimumSize = new Size(900, 680);
             StartPosition = FormStartPosition.CenterScreen;
@@ -607,7 +607,7 @@ namespace TB710FUOneUI9Tool
             };
             var lblSub = new Label
             {
-                Text = "레노버 샤오신패드 프로 GT 11.1 / Yoga Tab (PRC·ROW 공용) | 돌비·갤러리 AI·세컨드 스크린·펜·보안 폴더 본체 완비",
+                Text = "레노버 샤오신패드 프로 GT 11.1 / Yoga Tab (PRC·ROW 공용) | 얼굴 인식·무선 DeX·돌비·갤러리 AI·펜·보안 폴더 완비",
                 Font = new Font("Malgun Gothic", 8.8f),
                 ForeColor = TextSub,
                 Location = new Point(20, 38),
@@ -874,7 +874,7 @@ namespace TB710FUOneUI9Tool
                 Text =
                     "• Android 17 순정 베이스: 비루팅 구글 3/3 STRONG · Play 프로텍트 기기인증 · Widevine L1 · Google Play 시스템 업데이트 정상!\r\n" +
                     "• 돌비 4스피커/회전 · 갤러리 AI · 세컨드 스크린 · 펜(AP602U/AP501U) · 정품 키보드(6271) · 자동 전원 켜기/끄기 · 보안폴더 완비\r\n" +
-                    "• 안전장치 v2.1: SHA-256 검증 → 정식키 ABL(445/470+) 사전 차단 → 4종 롤백 자동 맞춤 서명 → 16파티션 기록·재검사!",
+                    "• 안전장치 v2.2: SHA-256 검증 → 정식키 ABL(445/470+) 사전 차단 → 4종 롤백(boot/vbmeta_system 등) 자동 맞춤 서명 → 16파티션 재검사!",
                 Location = new Point(18, 30),
                 Size = new Size(884, 68),
                 Font = new Font("Malgun Gothic", 8.9f),
@@ -1786,7 +1786,7 @@ namespace TB710FUOneUI9Tool
                         "1) 지금 '예'를 눌러 1단계 파일 검사를 먼저 시작하세요.\n" +
                         "2) '2단계: 9008 기기 연결 확인 중' 문구가 뜰 때 케이블을 잠깐 뺐다가 9008 모드로 다시 연결하세요.\n\n" +
                         "이대로 계속 진행할까요?";
-                    if (ShowMsg(timingWarn, "9008 연결 순서 안내 (v2.1)", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+                    if (ShowMsg(timingWarn, "9008 연결 순서 안내 (v2.2)", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                         return;
                 }
                 else
@@ -2057,26 +2057,26 @@ namespace TB710FUOneUI9Tool
                 string sysDetail;
                 customVbSysBytes = AvbResigner.ResignVbmetaSystem(origVbSys, targetSysRI, pfBytes, devVbSysBytes, out pvmfwUpdated, out sysDetail);
                 resignSummaryList.Add("vbmeta_system_a(" + sysDetail + ")");
-                AppendLog("[OK] v2.1 자동 맞춤 서명 검증 통과 (vbmeta_system_a): " + sysDetail);
+                AppendLog("[OK] v2.2 자동 맞춤 서명 검증 통과 (vbmeta_system_a): " + sysDetail);
             }
             if (needBootResign)
             {
                 string bootDetail;
                 AvbResigner.ResignFooterPartitionFileRsa4096(Path.Combine(imagesDir, "boot_a.img"), null, targetBootRI, "boot", true, out bootDetail);
                 resignSummaryList.Add(bootDetail);
-                AppendLog("[OK] v2.1 자동 맞춤 서명 검증 통과 (boot_a): " + bootDetail);
+                AppendLog("[OK] v2.2 자동 맞춤 서명 검증 통과 (boot_a): " + bootDetail);
             }
             if (needRecResign)
             {
                 string recDetail;
                 AvbResigner.ResignFooterPartitionFileRsa4096(Path.Combine(imagesDir, "recovery_a.img"), null, targetRecRI, "recovery", true, out recDetail);
                 resignSummaryList.Add(recDetail);
-                AppendLog("[OK] v2.1 자동 맞춤 서명 검증 통과 (recovery_a): " + recDetail);
+                AppendLog("[OK] v2.2 자동 맞춤 서명 검증 통과 (recovery_a): " + recDetail);
             }
 
             string resignSummary = string.Join(" / ", resignSummaryList.ToArray());
             AppendLog(string.Format("[PASS] 기기 안전 검증 완료 (TB710FU, A 슬롯, 지역={0}, 루팅={1}, 서명={2}).",
-                region, useKsu ? "KSU" : "비루팅", needAnyResign ? "자동맞춤[" + resignSummary + "]" : "기본(v2.1)"));
+                region, useKsu ? "KSU" : "비루팅", needAnyResign ? "자동맞춤[" + resignSummary + "]" : "기본(v2.2)"));
 
             if (checkOnly)
             {
@@ -2099,7 +2099,7 @@ namespace TB710FUOneUI9Tool
                         "• boot_a         : 기기={4} / 기본={5}\n" +
                         "• recovery_a     : 기기={6} / 기본={7}\n" +
                         "• pvmfw_a        : {8}\n\n" +
-                        "도구 v2.1 자동 맞춤 서명 테스트 통과:\n→ {9}\n\n" +
+                        "도구 v2.2 자동 맞춤 서명 테스트 통과:\n→ {9}\n\n" +
                         "태블릿이 자동으로 재부팅됩니다.\n" +
                         "다음 설치 시 [③ 원클릭 롬 설치] 탭에서 [원클릭 롬 설치 시작]을 먼저 눌러 '2단계' 문구가 뜰 때, 전원을 완전히 끄고 볼륨(+) 버튼만 누른 채 연결해 주세요. (추가 롤백 증가 없음)",
                         devMainRI, romMainRI, devSysRI, romSysRI, devBootRI, romBootRI, devRecRI, romRecRI,
@@ -2111,7 +2111,7 @@ namespace TB710FUOneUI9Tool
                         "태블릿이 자동으로 재부팅됩니다.\n" +
                         "다음 설치 시 [③ 원클릭 롬 설치] 탭에서 [원클릭 롬 설치 시작]을 먼저 눌러 '2단계' 문구가 뜰 때, 전원을 완전히 끄고 볼륨(+) 버튼만 누른 채 연결해 주세요.",
                         devMainRI, devSysRI, devBootRI, devRecRI);
-                ShowMsg(okMsg, "사전 안전 검사 통과 (v2.1)", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ShowMsg(okMsg, "사전 안전 검사 통과 (v2.2)", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -2122,7 +2122,7 @@ namespace TB710FUOneUI9Tool
                 SetStatus("4단계 (5/5): 자동 맞춤 서명 확인 대기 중...", 42);
                 AppendLog("※ 자동 맞춤 서명 확인 창이 표시됩니다. 팝업에서 '예'를 눌러 계속 진행해 주세요...");
                 string askMsg = string.Format(
-                    "기기의 보안 버전(롤백 인덱스) 또는 pvmfw가 기본값(v2.1)과 다릅니다.\n\n" +
+                    "기기의 보안 버전(롤백 인덱스) 또는 pvmfw가 기본값(v2.2)과 다릅니다.\n\n" +
                     "• vbmeta_a       : 기기={0} (기준 {1})\n" +
                     "• vbmeta_system_a: 기기={2} (기준 {3})\n" +
                     "• boot_a         : 기기={4} (기준 {5})\n" +
@@ -2131,7 +2131,7 @@ namespace TB710FUOneUI9Tool
                     "본인 기기 숫자에 딱 맞춘 서명 파일로 자동 교체하여 설치할까요?\n" +
                     "(기기의 롤백 인덱스를 추가로 올리지 않으며, 원본 롬 파일은 건드리지 않습니다.)",
                     devMainRI, romMainRI, devSysRI, romSysRI, devBootRI, romBootRI, devRecRI, romRecRI, resignSummary);
-                if (ShowMsg(askMsg, "자동 맞춤 서명 확인 (v2.1)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                if (ShowMsg(askMsg, "자동 맞춤 서명 확인 (v2.2)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 {
                     AppendLog("[중단] 사용자가 자동 맞춤 서명 설치를 취소했습니다.");
                     return;
@@ -2235,7 +2235,7 @@ namespace TB710FUOneUI9Tool
                 Array.Clear(m, 0, Math.Min(2048, m.Length));
                 byte[] cmd = Encoding.ASCII.GetBytes("boot-recovery");
                 Array.Copy(cmd, 0, m, 0, cmd.Length);
-                byte[] rec = Encoding.ASCII.GetBytes("recovery\n--wipe_data\n--reason=TB710FU_OneUI9_Release_v2.1\n");
+                byte[] rec = Encoding.ASCII.GetBytes("recovery\n--wipe_data\n--reason=TB710FU_OneUI9_Release_v2.2\n");
                 Array.Copy(rec, 0, m, 64, rec.Length);
                 File.WriteAllBytes(miscW, m);
                 SendEdlXml(fh, comArg, imagesDir, workDir, WriteEdlXml(workDir, "write-misc.xml", "  <program SECTOR_SIZE_IN_BYTES=\"4096\" num_partition_sectors=\"1\" physical_partition_number=\"0\" start_sector=\"9096\" file_sector_offset=\"0\" filename=\"misc-wipe.bin\" sparse=\"false\" />"), ct);

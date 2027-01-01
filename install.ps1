@@ -1,15 +1,15 @@
-﻿# Lenovo Xiaoxin Pad Pro GT 11.1 / Yoga Tab (TB710FU) One UI 9.0 (Release v2.1) CLI EDL Installer
-# 일반 사용자는 같은 폴더의 TB710FU_OneUI9_Tool.exe (v2.1 그래픽 도구)를 권장합니다.
+﻿# Lenovo Xiaoxin Pad Pro GT 11.1 / Yoga Tab (TB710FU) One UI 9.0 (Release v2.2) CLI EDL Installer
+# 일반 사용자는 같은 폴더의 TB710FU_OneUI9_Tool.exe (v2.2 그래픽 도구)를 권장합니다.
 # PowerShell 명령줄 설치를 선호하는 사용자를 위한 예비 설치 스크립트입니다.
 #
 # ★ 주의 1: ZUXOS 1.5.04.445 / 1.5.04.470 이후 공식 정식 키 abl_a 잠금 기기는 사전 검사에서 자동 차단됩니다.
 # ★ 주의 2: 순정 ZUI 및 기존 v1.0~v1.3에서 처음 넘어올 때는 반드시 초기화(기본값 WIPE)로 설치하세요!
-#           (기존 v2.0 사용자는 -NoWipe 데이터 유지 업그레이드 가능!)
+#           (기존 v2.0/v2.1 사용자는 -NoWipe 데이터 유지 업그레이드 가능!)
 #
 # 사용법 (PowerShell):
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -CheckOnly                      # 사전 안전 검사만 수행 (기기 변경 없음)
 #   powershell -ExecutionPolicy Bypass -File install.ps1                                 # PRC + 순정(비루팅) + 첫 부팅 자동 초기화 (기본값)
-#   powershell -ExecutionPolicy Bypass -File install.ps1 -NoWipe                         # 기존 v2.0 계열에서 데이터 유지 업그레이드 / 루팅 전환
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -NoWipe                         # 기존 v2.0/v2.1 계열에서 데이터 유지 업그레이드 / 루팅 전환
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -RootMode KSU                   # KernelSU Next v3.4.2 루팅 포함 설치
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Region ROW                     # 글로벌 정발판(ROW) 하드웨어
 #
@@ -36,7 +36,7 @@ if (-not ((Test-Path $fh) -and (Test-Path $sahara) -and (Test-Path $loader))) {
     Fail "tools\edl 폴더에 EDL 도구가 없습니다."
 }
 $Region = $Region.ToUpper()
-Say "=== TB710FU One UI 9.0 (Release v2.1 / Android 17 Base) CLI 설치 프로그램 (지역: $Region / 루팅: $RootMode) ==="
+Say "=== TB710FU One UI 9.0 (Release v2.2 / Android 17 Base) CLI 설치 프로그램 (지역: $Region / 루팅: $RootMode) ==="
 
 # ---- 2. 부팅 변형(NoRoot / KSU) 준비 및 이미지 무결성 검사 (SHA256) ----
 $sums = @{}
@@ -138,12 +138,13 @@ function New-Xml([string]$name, [string[]]$lines) {
 }
 
 # ---- 4. 기기 파티션 표 · 활성 슬롯 · 서명 키(abl_a 호환) · 롤백 인덱스 사전 안전 검사 ----
-Remove-Item (Join-Path $images 'gpt-lun0.bin'), (Join-Path $images 'gpt-lun4.bin'), (Join-Path $images 'dev-vbmeta-sys.bin'), (Join-Path $images 'dev-vbmeta-main.bin') -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $images 'gpt-lun0.bin'), (Join-Path $images 'gpt-lun4.bin'), (Join-Path $images 'dev-vbmeta-sys.bin'), (Join-Path $images 'dev-vbmeta-main.bin'), (Join-Path $images 'dev-boot-tail.bin'), (Join-Path $images 'dev-boot-vb.bin') -ErrorAction SilentlyContinue
 $x = New-Xml 'read-check.xml' @(
     '  <read SECTOR_SIZE_IN_BYTES="4096" file_sector_offset="0" filename="gpt-lun0.bin" num_partition_sectors="8" physical_partition_number="0" start_sector="0" />',
     '  <read SECTOR_SIZE_IN_BYTES="4096" file_sector_offset="0" filename="gpt-lun4.bin" num_partition_sectors="8" physical_partition_number="4" start_sector="0" />',
     '  <read SECTOR_SIZE_IN_BYTES="4096" file_sector_offset="0" filename="dev-vbmeta-sys.bin" num_partition_sectors="16" physical_partition_number="0" start_sector="4990344" />',
-    '  <read SECTOR_SIZE_IN_BYTES="4096" file_sector_offset="0" filename="dev-vbmeta-main.bin" num_partition_sectors="16" physical_partition_number="4" start_sector="136634" />')
+    '  <read SECTOR_SIZE_IN_BYTES="4096" file_sector_offset="0" filename="dev-vbmeta-main.bin" num_partition_sectors="16" physical_partition_number="4" start_sector="136634" />',
+    '  <read SECTOR_SIZE_IN_BYTES="4096" file_sector_offset="0" filename="dev-boot-tail.bin" num_partition_sectors="1" physical_partition_number="4" start_sector="136581" />')
 Send-Xml $x -Read | Out-Null
 
 function Get-Gpt([string]$file) {
@@ -189,9 +190,25 @@ $g0 = Get-Gpt (Join-Path $images 'gpt-lun0.bin'); $g4 = Get-Gpt (Join-Path $imag
 $devRI = Get-AvbRollbackIndex (Join-Path $images 'dev-vbmeta-sys.bin')
 $devMainRI = Get-AvbRollbackIndex (Join-Path $images 'dev-vbmeta-main.bin')
 $devMainKeySha1 = Get-AvbPublicKeySha1 (Join-Path $images 'dev-vbmeta-main.bin')
+$devBootRI = [uint64]0
+$btBytes = [IO.File]::ReadAllBytes((Join-Path $images 'dev-boot-tail.bin'))
+if ($btBytes.Length -ge 64 -and [Text.Encoding]::ASCII.GetString($btBytes, $btBytes.Length - 64, 4) -eq 'AVBf') {
+    $bVbOff = Read-U64BE $btBytes ($btBytes.Length - 64 + 20)
+    if ($bVbOff -lt 100663296) {
+        $bStartSec = 112006 + [int64][math]::Floor($bVbOff / 4096)
+        $xb = New-Xml 'read-boot-vb.xml' @("  <read SECTOR_SIZE_IN_BYTES=`"4096`" file_sector_offset=`"0`" filename=`"dev-boot-vb.bin`" num_partition_sectors=`"2`" physical_partition_number=`"4`" start_sector=`"$bStartSec`" />")
+        Send-Xml $xb -Read | Out-Null
+        $bvb = [IO.File]::ReadAllBytes((Join-Path $images 'dev-boot-vb.bin'))
+        $bRel = [int]($bVbOff % 4096)
+        if ($bvb.Length -ge ($bRel + 128) -and [Text.Encoding]::ASCII.GetString($bvb, $bRel, 4) -eq 'AVB0') {
+            $devBootRI = Read-U64BE $bvb ($bRel + 112)
+        }
+    }
+}
 $romRI = Get-AvbRollbackIndex (Join-Path $images 'vbmeta_system_a.img')
 $romMainRI = Get-AvbRollbackIndex (Join-Path $images $(if ($Region -eq 'PRC') { 'vbmeta_a-prc.img' } else { 'vbmeta_a.img' }))
-Remove-Item (Join-Path $images 'gpt-lun0.bin'), (Join-Path $images 'gpt-lun4.bin'), (Join-Path $images 'dev-vbmeta-sys.bin'), (Join-Path $images 'dev-vbmeta-main.bin') -ErrorAction SilentlyContinue
+$romBootRI = [uint64]1736035200
+Remove-Item (Join-Path $images 'gpt-lun0.bin'), (Join-Path $images 'gpt-lun4.bin'), (Join-Path $images 'dev-vbmeta-sys.bin'), (Join-Path $images 'dev-vbmeta-main.bin'), (Join-Path $images 'dev-boot-tail.bin'), (Join-Path $images 'dev-boot-vb.bin') -ErrorAction SilentlyContinue
 
 $expect = @(
     @(0, 'super', 9608, 4990343), @(0, 'misc', 9096, 9351), @(0, 'vbmeta_system_a', 4990344, 4990359),
@@ -218,12 +235,12 @@ if ($devMainKeySha1 -ne $expectedTestKey) {
     Fail "기기의 vbmeta_a 서명 키($devMainKeySha1)가 기준 테스트키($expectedTestKey)와 일치하지 않아 안전을 위해 차단했습니다 (태블릿 자동 재부팅 완료)."
 }
 
-Say "보안 버전(롤백 인덱스): vbmeta_a(기기=$devMainRI / 롬=$romMainRI), vbmeta_system_a(기기=$devRI / 롬=$romRI)"
+Say "보안 버전(롤백 인덱스): vbmeta_a(기기=$devMainRI / 롬=$romMainRI), vbmeta_system_a(기기=$devRI / 롬=$romRI), boot_a(기기=$devBootRI / 롬=$romBootRI)"
 if ($devMainRI -gt $romMainRI) {
     Fail "기기의 메인 vbmeta_a 롤백 인덱스($devMainRI)가 기준값($romMainRI)보다 높습니다! 안전을 위해 중단합니다."
 }
-if ($devRI -gt $romRI) {
-    Fail "기기의 vbmeta_system_a 롤백 인덱스($devRI)가 기본값($romRI)보다 높습니다! 자동 맞춤 서명이 지원되는 TB710FU_OneUI9_Tool.exe (v2.1) GUI 도구를 사용해 주세요."
+if ($devRI -gt $romRI -or $devBootRI -gt $romBootRI) {
+    Fail "기기의 롤백 인덱스(vbmeta_system_a=$devRI, boot_a=$devBootRI)가 기본값(vbmeta_system_a=$romRI, boot_a=$romBootRI)보다 높습니다! 자동 맞춤 서명이 지원되는 TB710FU_OneUI9_Tool.exe (v2.2) GUI 도구를 사용해 주세요."
 }
 Say "[OK] 기기 검증 완료 (TB710FU, A 슬롯, 테스트키 abl_a 호환, 롤백 안전, pvmfw_a 일괄 포함, 지역=$Region, 루팅=$RootMode)."
 if ($CheckOnly) {
@@ -263,7 +280,7 @@ if (-not $NoWipe) {
     $m = [IO.File]::ReadAllBytes((Join-Path $images 'misc0.bin'))
     for ($j = 0; $j -lt 2048; $j++) { $m[$j] = 0 }
     $cmd = [Text.Encoding]::ASCII.GetBytes('boot-recovery'); [Array]::Copy($cmd, 0, $m, 0, $cmd.Length)
-    $rec = [Text.Encoding]::ASCII.GetBytes("recovery`n--wipe_data`n--reason=TB710FU_OneUI9_Release_v2.1`n"); [Array]::Copy($rec, 0, $m, 64, $rec.Length)
+    $rec = [Text.Encoding]::ASCII.GetBytes("recovery`n--wipe_data`n--reason=TB710FU_OneUI9_Release_v2.2`n"); [Array]::Copy($rec, 0, $m, 64, $rec.Length)
     [IO.File]::WriteAllBytes((Join-Path $images 'misc-wipe.bin'), $m)
     $x = New-Xml 'write-misc.xml' @('  <program SECTOR_SIZE_IN_BYTES="4096" num_partition_sectors="1" physical_partition_number="0" start_sector="9096" file_sector_offset="0" filename="misc-wipe.bin" sparse="false" />')
     Send-Xml $x | Out-Null
