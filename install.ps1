@@ -1,15 +1,15 @@
-﻿# Lenovo Xiaoxin Pad Pro GT 11.1 / Yoga Tab (TB710FU) One UI 9.0 (Release v2.2) CLI EDL Installer
-# 일반 사용자는 같은 폴더의 TB710FU_OneUI9_Tool.exe (v2.2 그래픽 도구)를 권장합니다.
+﻿# Lenovo Xiaoxin Pad Pro GT 11.1 / Yoga Tab (TB710FU) One UI 9.0 (Release v2.2.1) CLI EDL Installer
+# 일반 사용자는 같은 폴더의 TB710FU_OneUI9_Tool.exe (v2.2.1 그래픽 도구)를 권장합니다.
 # PowerShell 명령줄 설치를 선호하는 사용자를 위한 예비 설치 스크립트입니다.
 #
 # ★ 주의 1: ZUXOS 1.5.04.445 / 1.5.04.470 이후 공식 정식 키 abl_a 잠금 기기는 사전 검사에서 자동 차단됩니다.
 # ★ 주의 2: 순정 ZUI 및 기존 v1.0~v1.3에서 처음 넘어올 때는 반드시 초기화(기본값 WIPE)로 설치하세요!
-#           (기존 v2.0/v2.1 사용자는 -NoWipe 데이터 유지 업그레이드 가능!)
+#           (기존 v2.0/v2.1/v2.2 사용자는 -NoWipe 데이터 유지 업그레이드 가능!)
 #
 # 사용법 (PowerShell):
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -CheckOnly                      # 사전 안전 검사만 수행 (기기 변경 없음)
 #   powershell -ExecutionPolicy Bypass -File install.ps1                                 # PRC + 순정(비루팅) + 첫 부팅 자동 초기화 (기본값)
-#   powershell -ExecutionPolicy Bypass -File install.ps1 -NoWipe                         # 기존 v2.0/v2.1 계열에서 데이터 유지 업그레이드 / 루팅 전환
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -NoWipe                         # 기존 v2.0/v2.1/v2.2 계열에서 데이터 유지 업그레이드 / 루팅 전환
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -RootMode KSU                   # KernelSU Next v3.4.2 루팅 포함 설치
 #   powershell -ExecutionPolicy Bypass -File install.ps1 -Region ROW                     # 글로벌 정발판(ROW) 하드웨어
 #
@@ -36,7 +36,7 @@ if (-not ((Test-Path $fh) -and (Test-Path $sahara) -and (Test-Path $loader))) {
     Fail "tools\edl 폴더에 EDL 도구가 없습니다."
 }
 $Region = $Region.ToUpper()
-Say "=== TB710FU One UI 9.0 (Release v2.2 / Android 17 Base) CLI 설치 프로그램 (지역: $Region / 루팅: $RootMode) ==="
+Say "=== TB710FU One UI 9.0 (Release v2.2.1 / Android 17 Base) CLI 설치 프로그램 (지역: $Region / 루팅: $RootMode) ==="
 
 # ---- 2. 부팅 변형(NoRoot / KSU) 준비 및 이미지 무결성 검사 (SHA256) ----
 $sums = @{}
@@ -240,7 +240,7 @@ if ($devMainRI -gt $romMainRI) {
     Fail "기기의 메인 vbmeta_a 롤백 인덱스($devMainRI)가 기준값($romMainRI)보다 높습니다! 안전을 위해 중단합니다."
 }
 if ($devRI -gt $romRI -or $devBootRI -gt $romBootRI) {
-    Fail "기기의 롤백 인덱스(vbmeta_system_a=$devRI, boot_a=$devBootRI)가 기본값(vbmeta_system_a=$romRI, boot_a=$romBootRI)보다 높습니다! 자동 맞춤 서명이 지원되는 TB710FU_OneUI9_Tool.exe (v2.2) GUI 도구를 사용해 주세요."
+    Fail "기기의 롤백 인덱스(vbmeta_system_a=$devRI, boot_a=$devBootRI)가 기본값(vbmeta_system_a=$romRI, boot_a=$romBootRI)보다 높습니다! 자동 맞춤 서명이 지원되는 TB710FU_OneUI9_Tool.exe (v2.2.1) GUI 도구를 사용해 주세요."
 }
 Say "[OK] 기기 검증 완료 (TB710FU, A 슬롯, 테스트키 abl_a 호환, 롤백 안전, pvmfw_a 일괄 포함, 지역=$Region, 루팅=$RootMode)."
 if ($CheckOnly) {
@@ -280,7 +280,7 @@ if (-not $NoWipe) {
     $m = [IO.File]::ReadAllBytes((Join-Path $images 'misc0.bin'))
     for ($j = 0; $j -lt 2048; $j++) { $m[$j] = 0 }
     $cmd = [Text.Encoding]::ASCII.GetBytes('boot-recovery'); [Array]::Copy($cmd, 0, $m, 0, $cmd.Length)
-    $rec = [Text.Encoding]::ASCII.GetBytes("recovery`n--wipe_data`n--reason=TB710FU_OneUI9_Release_v2.2`n"); [Array]::Copy($rec, 0, $m, 64, $rec.Length)
+    $rec = [Text.Encoding]::ASCII.GetBytes("recovery`n--wipe_data`n--reason=TB710FU_OneUI9_Release_v2.2.1`n"); [Array]::Copy($rec, 0, $m, 64, $rec.Length)
     [IO.File]::WriteAllBytes((Join-Path $images 'misc-wipe.bin'), $m)
     $x = New-Xml 'write-misc.xml' @('  <program SECTOR_SIZE_IN_BYTES="4096" num_partition_sectors="1" physical_partition_number="0" start_sector="9096" file_sector_offset="0" filename="misc-wipe.bin" sparse="false" />')
     Send-Xml $x | Out-Null
